@@ -6,113 +6,100 @@ import {
   registerDiagnostic,
 } from "@biomejs/runtime/plugin";
 
-import {
-  classes,
-  effects,
-  familiars,
-  items,
-  locations,
-  monsters,
-  paths,
-  skills,
-} from "../generated/index.js";
-
-const data = {
-  classes,
-  effects,
-  familiars,
-  items,
-  locations,
-  monsters,
-  paths,
-  skills,
-};
+import * as data from "../generated/index.js";
 
 // Minimum length of substrings before checking for matches.
 const SUBSTRING_MIN_LENGTH = 5;
 
-const TAGS = [
-  ["class", "classes"],
-  ["effect", "effects"],
-  ["familiar", "familiars"],
-  ["item", "items"],
-  ["location", "locations"],
-  ["monster", "monsters"],
-  ["path", "paths"],
-  ["skill", "skills"],
-];
-
-// Building the prefix/suffix maps is the expensive part, so only do it for a
-// tag once a file actually uses it.
 const cache = new Map();
-function load(plural) {
-  let info = cache.get(plural);
+function load(list) {
+  let info = cache.get(list);
   if (info) return info;
 
-  const { names, encoded } = data[plural];
+  const { names, encoded } = list;
   // Some names differ only in case (spider queen and Spider Queen), so an
   // exact match must win over the lowercase lookup.
   const exact = new Set(names);
-  const caseMap = new Map(names.map((s) => [s.toLowerCase(), s]));
-  const prefixSuffix = new Map();
-  for (const element of names) {
-    const lower = element.toLowerCase();
-    for (let i = SUBSTRING_MIN_LENGTH; i < element.length; i++) {
-      for (const sub of [lower.slice(element.length - i), lower.slice(0, i)]) {
-        let set = prefixSuffix.get(sub);
-        if (!set) {
-          set = new Set();
-          prefixSuffix.set(sub, set);
-        }
-        set.add(element);
-      }
-    }
-  }
-  info = { exact, caseMap, prefixSuffix, encoded };
-  cache.set(plural, info);
+  const lowerNames = names.map((s) => s.toLowerCase());
+  const caseMap = new Map(lowerNames.map((s, i) => [s, names[i]]));
+  info = { names, lowerNames, exact, caseMap, encoded };
+  cache.set(list, info);
   return info;
 }
 
-const byTag = new Map();
-for (const [singular, plural] of TAGS) {
-  byTag.set(singular, { plural, isPlural: false });
-  byTag.set(plural, { plural, isPlural: true });
+// Names that start or end with the given text. Only reached for names that
+// are already wrong, so a scan is cheaper than indexing every substring of
+// every name up front.
+function partialMatches({ names, lowerNames }, lower) {
+  if (lower.length < SUBSTRING_MIN_LENGTH) return [];
+  return names.filter((_, i) => {
+    const candidate = lowerNames[i];
+    return (
+      candidate.length > lower.length &&
+      (candidate.startsWith(lower) || candidate.endsWith(lower))
+    );
+  });
 }
-
-const escapeComma = (s) => s.replaceAll(",", "\\,");
 
 const lineBreak = (s) => s.slice(s.lastIndexOf("\n"));
 
-// Splits a template into its names and the whitespace around them, and
-// renders names back in canonical layout. A plural list is either on one line
-// ("a, b") or broken across lines, in which case the line breaks, indentation
-// and a trailing comma before the closing line are kept.
-function parseLayout(raw, isPlural) {
-  const [, lead, body, trail] = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
-  if (!isPlural) return { segments: [body], render: ([s]) => s };
+const splitWhitespace = (raw) => raw.match(/^(\s*)([\s\S]*?)(\s*)$/).slice(1);
 
-  const list = body.replace(/\s*(?<!(?<!\\)\\),$/, "");
-  const trailingComma = list !== body;
-  const parts = list.split(/(\s*(?<!(?<!\\)\\),\s*)/);
-  const segments = parts.filter((_, i) => i % 2 === 0);
-  const separators = parts
-    .filter((_, i) => i % 2 === 1)
-    .map((sep) => {
-      const after = sep.slice(sep.indexOf(",") + 1);
-      return after.includes("\n") ? `,${lineBreak(after)}` : ", ";
-    });
-  const opening = lead.includes("\n") ? lineBreak(lead) : "";
-  const closing = trail.includes("\n")
-    ? (trailingComma ? "," : "") + lineBreak(trail)
-    : "";
+// A layout splits a template into names and renders names back in canonical
+// form, so the rule itself never deals with list syntax.
+const singleLayout = {
+  whitespaceMessage:
+    "Enumerated value constant should not have surrounding whitespace.",
+  parse(raw) {
+    const [, body] = splitWhitespace(raw);
+    return { names: [body], render: ([name]) => name };
+  },
+};
 
-  return {
-    segments,
-    render: (names) =>
-      opening +
-      names.map((n, i) => (i === 0 ? n : separators[i - 1] + n)).join("") +
-      closing,
-  };
+// A list is either on one line ("a, b") or broken across lines, in which case
+// the line breaks, indentation and a trailing comma before the closing line
+// are kept. Commas inside a name are escaped as "\,".
+const listLayout = {
+  whitespaceMessage:
+    "Enumerated value constants should be separated by a comma and a space or a line break.",
+  parse(raw) {
+    const [lead, body, trail] = splitWhitespace(raw);
+    const list = body.replace(/\s*(?<!(?<!\\)\\),$/, "");
+    const trailingComma = list !== body;
+    const parts = list.split(/(\s*(?<!(?<!\\)\\),\s*)/);
+    const names = parts
+      .filter((_, i) => i % 2 === 0)
+      .map((s) => s.replaceAll(/(?<!\\)\\,/g, ","));
+    const separators = parts
+      .filter((_, i) => i % 2 === 1)
+      .map((sep) => {
+        const after = sep.slice(sep.indexOf(",") + 1);
+        return after.includes("\n") ? `,${lineBreak(after)}` : ", ";
+      });
+    const opening = lead.includes("\n") ? lineBreak(lead) : "";
+    const closing = trail.includes("\n")
+      ? (trailingComma ? "," : "") + lineBreak(trail)
+      : "";
+
+    return {
+      names,
+      render: (names) =>
+        opening +
+        names
+          .map(
+            (n, i) =>
+              (i === 0 ? "" : separators[i - 1]) + n.replaceAll(",", "\\,"),
+          )
+          .join("") +
+        closing,
+    };
+  },
+};
+
+const byTag = new Map();
+for (const [plural, list] of Object.entries(data)) {
+  byTag.set(list.tag, { list, layout: singleLayout });
+  byTag.set(plural, { list, layout: listLayout });
 }
 
 export const verifyConstants = defineRule({
@@ -132,84 +119,68 @@ export const verifyConstants = defineRule({
     const token = chunk.token("templateChunkToken");
     if (!token) return;
 
-    const { isPlural, plural } = tagInfo;
-    const { exact, caseMap, prefixSuffix, encoded } = load(plural);
+    const info = load(tagInfo.list);
+    const { exact, caseMap, encoded } = info;
 
     const raw = token.text;
-    const layout = parseLayout(raw, isPlural);
-    const { segments } = layout;
+    const { names, render } = tagInfo.layout.parse(raw);
 
     // Biome only allows one fix per diagnostic and every fix here rewrites the
     // same token, so each problem gets its own diagnostic and the last one
     // carries a single fix for the whole template.
     const problems = [];
-    const fixed = segments.map((segmentRaw) => {
-      const segment = isPlural
-        ? segmentRaw.replaceAll(/(?<!\\)\\,/g, ",")
-        : segmentRaw;
-      const out = (s) => (isPlural ? escapeComma(s) : s);
-      if (exact.has(segment)) return segmentRaw;
-      const lower = segment.toLowerCase();
-      const proper = caseMap.get(lower);
+    const fixed = names.map((name) => {
+      if (exact.has(name)) return name;
+      const lower = name.toLowerCase();
 
+      const proper = caseMap.get(lower);
       if (proper !== undefined) {
-        if (segment !== proper) {
-          problems.push(
-            `Enumerated value name "${segment}" should be capitalized "${proper}".`,
-          );
-          return out(proper);
-        }
-        return segmentRaw;
+        problems.push(
+          `Enumerated value name "${name}" should be capitalized "${proper}".`,
+        );
+        return proper;
       }
 
       const decoded = encoded[lower];
       if (decoded !== undefined) {
         problems.push(
-          `Enumerated value "${segment}" has HTML entities; should be "${decoded}".`,
+          `Enumerated value "${name}" has HTML entities; should be "${decoded}".`,
         );
-        return out(decoded);
+        return decoded;
       }
 
-      const candidates = [...(prefixSuffix.get(lower) ?? [])];
+      const candidates = partialMatches(info, lower);
       if (candidates.length > 1) {
         problems.push(
-          `Ambiguous value name "${segment}". Did you mean one of: ${candidates
+          `Ambiguous value name "${name}". Did you mean one of: ${candidates
             .map((c) => `"${c}"`)
             .join(", ")}?`,
         );
-        return segmentRaw;
+        return name;
       }
       if (candidates.length === 1) {
         problems.push(
-          `Enumerated value "${segment}" should be "${candidates[0]}".`,
+          `Enumerated value "${name}" should be "${candidates[0]}".`,
         );
-        return out(candidates[0]);
+        return candidates[0];
       }
-      if (segment !== "") {
-        problems.push(`Unrecognized enumerated value name "${segment}".`);
+      if (name !== "") {
+        problems.push(`Unrecognized enumerated value name "${name}".`);
       }
-      return segmentRaw;
+      return name;
     });
 
-    const fixedText = layout.render(fixed);
-    if (raw !== layout.render(segments)) {
-      problems.push(
-        isPlural
-          ? "Enumerated value constants should be separated by a comma and a space or a line break."
-          : "Enumerated value constant should not have surrounding whitespace.",
-      );
+    if (raw !== render(names)) {
+      problems.push(tagInfo.layout.whitespaceMessage);
     }
     if (problems.length === 0) return;
 
+    const fixedText = render(fixed);
     let fix;
     if (fixedText !== raw) {
       const mutation = createMutation(node);
       mutation.replaceToken(token, factory.token("TEMPLATE_CHUNK", fixedText));
-      fix = {
-        mutation,
-        message: `Change to \`${fixedText}\``,
-        kind: "safe",
-      };
+      fix = { mutation, message: `Change to \`${fixedText}\``, kind: "safe" };
     }
 
     problems.forEach((message, i) => {
