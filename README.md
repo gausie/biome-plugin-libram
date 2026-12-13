@@ -3,7 +3,7 @@
 Biome lint rules for [Libram](https://github.com/loathers/libram). A port of
 [eslint-plugin-libram](https://github.com/loathers/eslint-plugin-libram).
 
-Needs Biome 2.6 or later. Biome's JavaScript plugins are a developer preview, so
+Needs Biome 2.6.2 or later. Biome's JavaScript plugins are a developer preview, so
 expect breakage between Biome releases.
 
 ## Usage
@@ -41,7 +41,8 @@ enumerated-type tagged templates against data from
 - completes a unique prefix or suffix: `$skill\`Saucestor\`` becomes `$skill\`Saucestorm\``
 - lists the candidates when a prefix or suffix is ambiguous
 - reports unrecognized names
-- normalizes plural separators to `, ` (escape commas within a name as `\,`)
+- normalizes plural separators to `, `, or a line break when the list puts one
+  name per line (escape commas within a name as `\,`)
 
 Templates containing `${}` expressions are skipped.
 
@@ -53,13 +54,14 @@ Templates containing `${}` expressions are skipped.
 - All fixes in a template are applied together by a single fix.
 - HTML entities are only recognized in the spellings that appear in the data,
   since the plugin runtime can't load an entity decoder.
-- The name data is fixed at publish time. Upgrade the package to pick up new
-  items.
+- The name data is fixed at publish time. A new patch version is published
+  whenever data-of-loathing has new names, so upgrade to pick them up.
+- Plural lists may put one name per line.
 
 ## Development
 
 ```
 npm install
 npm run generate   # fetch names from data-of-loathing into generated/
-npm test
+npm test           # uses the fixed names in test/project/generated/
 ```

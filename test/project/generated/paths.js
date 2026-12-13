@@ -1,0 +1,2 @@
+export const names = ["none","Standard"];
+export const encoded = {};

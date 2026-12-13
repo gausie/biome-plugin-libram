@@ -30,6 +30,9 @@ function load(plural) {
   if (info) return info;
 
   const { names, encoded } = data[plural];
+  // Some names differ only in case (spider queen and Spider Queen), so an
+  // exact match must win over the lowercase lookup.
+  const exact = new Set(names);
   const caseMap = new Map(names.map((s) => [s.toLowerCase(), s]));
   const prefixSuffix = new Map();
   for (const element of names) {
@@ -42,7 +45,7 @@ function load(plural) {
       }
     }
   }
-  info = { caseMap, prefixSuffix, encoded };
+  info = { exact, caseMap, prefixSuffix, encoded };
   cache.set(plural, info);
   return info;
 }
@@ -54,6 +57,40 @@ for (const [singular, plural] of TAGS) {
 }
 
 const escapeComma = (s) => s.replaceAll(",", "\\,");
+
+const lineBreak = (s) => s.slice(s.lastIndexOf("\n"));
+
+// Splits a template into its names and the whitespace around them, and
+// renders names back in canonical layout. A plural list is either on one line
+// ("a, b") or broken across lines, in which case the line breaks, indentation
+// and a trailing comma before the closing line are kept.
+function parseLayout(raw, isPlural) {
+  const [, lead, body, trail] = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  if (!isPlural) return { segments: [body], render: ([s]) => s };
+
+  const list = body.replace(/\s*(?<!(?<!\\)\\),$/, "");
+  const trailingComma = list !== body;
+  const parts = list.split(/(\s*(?<!(?<!\\)\\),\s*)/);
+  const segments = parts.filter((_, i) => i % 2 === 0);
+  const separators = parts
+    .filter((_, i) => i % 2 === 1)
+    .map((sep) => {
+      const after = sep.slice(sep.indexOf(",") + 1);
+      return after.includes("\n") ? `,${lineBreak(after)}` : ", ";
+    });
+  const opening = lead.includes("\n") ? lineBreak(lead) : "";
+  const closing = trail.includes("\n")
+    ? (trailingComma ? "," : "") + lineBreak(trail)
+    : "";
+
+  return {
+    segments,
+    render: (names) =>
+      opening +
+      names.map((n, i) => (i === 0 ? n : separators[i - 1] + n)).join("") +
+      closing,
+  };
+}
 
 export const verifyConstants = defineRule({
   query: ast("JS_TEMPLATE_EXPRESSION"),
@@ -73,11 +110,11 @@ export const verifyConstants = defineRule({
     if (!token) return;
 
     const { isPlural, plural } = tagInfo;
-    const { caseMap, prefixSuffix, encoded } = load(plural);
+    const { exact, caseMap, prefixSuffix, encoded } = load(plural);
 
     const raw = token.text;
-    const trimmed = raw.trim();
-    const segments = isPlural ? trimmed.split(/\s*(?<!(?<!\\)\\),\s*/) : [trimmed];
+    const layout = parseLayout(raw, isPlural);
+    const { segments } = layout;
 
     // Biome only allows one fix per diagnostic and every fix here rewrites the
     // same token, so each problem gets its own diagnostic and the last one
@@ -88,6 +125,7 @@ export const verifyConstants = defineRule({
         ? segmentRaw.replaceAll(/(?<!\\)\\,/g, ",")
         : segmentRaw;
       const out = (s) => (isPlural ? escapeComma(s) : s);
+      if (exact.has(segment)) return segmentRaw;
       const lower = segment.toLowerCase();
       const proper = caseMap.get(lower);
 
@@ -130,10 +168,12 @@ export const verifyConstants = defineRule({
       return segmentRaw;
     });
 
-    const fixedText = fixed.join(", ");
-    if (raw !== segments.join(", ")) {
+    const fixedText = layout.render(fixed);
+    if (raw !== layout.render(segments)) {
       problems.push(
-        "Enumerated value constants should be separated by a comma and space.",
+        isPlural
+          ? "Enumerated value constants should be separated by a comma and a space or a line break."
+          : "Enumerated value constant should not have surrounding whitespace.",
       );
     }
     if (problems.length === 0) return;
