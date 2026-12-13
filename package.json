@@ -8,7 +8,7 @@
     "libram"
   ],
   "repository": {
-    "url": "https://github.com/gausie/biome-plugin-libram"
+    "url": "git+https://github.com/gausie/biome-plugin-libram.git"
   },
   "type": "module",
   "exports": {
