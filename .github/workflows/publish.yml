@@ -8,6 +8,9 @@ on:
   release:
     types: [created]
   workflow_dispatch:
+  schedule:
+    # Republish when data-of-loathing has new names
+    - cron: "0 6 * * *"
 
 jobs:
   publish:
@@ -23,15 +26,33 @@ jobs:
       - name: Update npm
         run: npm install -g npm@latest
 
+      - run: npm ci
+      - run: npm run generate
+      - run: npm test
+
       - name: Check publish status
         id: check
         run: |
-          NEXT_VERSION=$(jq -r '.version' < package.json)
-          STATUS=$(curl --write-out '%{http_code}\n' --head --silent --output /dev/null https://registry.npmjs.org/biome-plugin-libram/$NEXT_VERSION)
-          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # Version bumps for data refreshes live only on npm, so compare
+            # against what was last published rather than package.json.
+            LATEST=$(npm view biome-plugin-libram version)
+            mkdir -p "$RUNNER_TEMP/latest"
+            npm pack "biome-plugin-libram@$LATEST" --pack-destination "$RUNNER_TEMP" >/dev/null
+            tar xzf "$RUNNER_TEMP/biome-plugin-libram-$LATEST.tgz" -C "$RUNNER_TEMP/latest"
+            if diff -rq generated "$RUNNER_TEMP/latest/package/generated"; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+            else
+              npm version "$LATEST" --no-git-tag-version --allow-same-version
+              npm version patch --no-git-tag-version
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            NEXT_VERSION=$(jq -r '.version' < package.json)
+            STATUS=$(curl --write-out '%{http_code}\n' --head --silent --output /dev/null https://registry.npmjs.org/biome-plugin-libram/$NEXT_VERSION)
+            [ "$STATUS" = 404 ] && echo "publish=true" >> "$GITHUB_OUTPUT" || echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish if necessary
-        if: ${{ steps.check.outputs.status == '404' }}
-        run: |
-          npm ci
-          npm publish
+        if: ${{ steps.check.outputs.publish == 'true' }}
+        run: npm publish
