@@ -31,7 +31,7 @@
     "@biomejs/biome": "^2.6.11",
     "@biomejs/runtime": "^2.6.11",
     "@types/node": "^25.0.2",
-    "data-of-loathing": "^3.2.2",
+    "data-of-loathing": "^4.3.2",
     "entities": "^7.0.0",
     "vitest": "^4.0.15"
   },
