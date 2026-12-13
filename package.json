@@ -1,6 +1,6 @@
 {
   "name": "biome-plugin-libram",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Biome lint rules for Libram",
   "keywords": [
     "biome",
