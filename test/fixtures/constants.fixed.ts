@@ -17,7 +17,7 @@ $item`jabañero pepper`;
 // unique prefix
 $skill`Saucestorm`;
 // ambiguous
-$skill`Summon`;
+$skill`Liver`;
 // unrecognized
 $item`not a real item at all`;
 // separator
