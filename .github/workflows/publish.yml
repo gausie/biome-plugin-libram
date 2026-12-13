@@ -16,7 +16,18 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      # A data refresh should republish the last release with new names, not
+      # whatever unreleased changes are on main.
+      - name: Pick ref
+        id: ref
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "ref=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
 
       - uses: actions/setup-node@v7
         with:
