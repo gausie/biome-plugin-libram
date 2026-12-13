@@ -36,9 +36,9 @@ Checks the names in `$item`, `$items`, `$effect`, `$effects` and the other
 enumerated-type tagged templates against data from
 [data-of-loathing](https://github.com/loathers/data-of-loathing). The rule:
 
-- fixes capitalization: `$item\`Seal Tooth\`` becomes `$item\`seal tooth\``
+- fixes capitalization: `` $item`Seal Tooth` `` becomes `` $item`seal tooth` ``
 - decodes HTML entities in names
-- completes a unique prefix or suffix: `$skill\`Saucestor\`` becomes `$skill\`Saucestorm\``
+- completes a unique prefix or suffix: `` $skill`Saucestor` `` becomes `` $skill`Saucestorm` ``
 - lists the candidates when a prefix or suffix is ambiguous
 - reports unrecognized names
 - normalizes plural separators to `, `, or a line break when the list puts one
@@ -64,4 +64,5 @@ Templates containing `${}` expressions are skipped.
 npm install
 npm run generate   # fetch names from data-of-loathing into generated/
 npm test           # uses the fixed names in test/project/generated/
+npm run check      # biome lint and format
 ```

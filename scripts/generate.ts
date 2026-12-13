@@ -1,6 +1,9 @@
 // Biome runs plugins in Boa, which can't import JSON, read files or load
 // `entities`, so the name lists are baked into JS modules with entities
 // already decoded.
+
+import fs from "node:fs/promises";
+import { join } from "node:path";
 import {
   AscensionClass,
   createClient,
@@ -13,8 +16,6 @@ import {
   Skill,
 } from "data-of-loathing";
 import { decodeHTML } from "entities";
-import fs from "node:fs/promises";
-import { join } from "node:path";
 
 const OUT = join(import.meta.dirname, "..", "generated");
 
@@ -66,7 +67,7 @@ for (const [plural, raw] of Object.entries(lists)) {
 
 await fs.writeFile(
   join(OUT, "index.js"),
-  Object.keys(lists)
+  `${Object.keys(lists)
     .map((plural) => `export * as ${plural} from "./${plural}.js";`)
-    .join("\n") + "\n",
+    .join("\n")}\n`,
 );

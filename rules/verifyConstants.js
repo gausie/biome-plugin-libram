@@ -6,7 +6,27 @@ import {
   registerDiagnostic,
 } from "@biomejs/runtime/plugin";
 
-import * as data from "../generated/index.js";
+import {
+  classes,
+  effects,
+  familiars,
+  items,
+  locations,
+  monsters,
+  paths,
+  skills,
+} from "../generated/index.js";
+
+const data = {
+  classes,
+  effects,
+  familiars,
+  items,
+  locations,
+  monsters,
+  paths,
+  skills,
+};
 
 // Minimum length of substrings before checking for matches.
 const SUBSTRING_MIN_LENGTH = 5;
@@ -40,7 +60,10 @@ function load(plural) {
     for (let i = SUBSTRING_MIN_LENGTH; i < element.length; i++) {
       for (const sub of [lower.slice(element.length - i), lower.slice(0, i)]) {
         let set = prefixSuffix.get(sub);
-        if (!set) prefixSuffix.set(sub, (set = new Set()));
+        if (!set) {
+          set = new Set();
+          prefixSuffix.set(sub, set);
+        }
         set.add(element);
       }
     }
