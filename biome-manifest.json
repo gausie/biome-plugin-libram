@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "plugins": {
+    "rules": [{ "verifyConstants": "./rules/verifyConstants.js" }],
+    "presets": {
+      "recommended": ["verifyConstants"]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "files": {
+    "includes": ["**", "!generated"]
+  },
+  "plugins": [
+    {
+      "path": "./rules/verifyConstants.js",
+      "includes": ["test/fixtures/**"]
+    }
+  ]
+}

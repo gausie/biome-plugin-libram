@@ -1,0 +1,42 @@
+{
+  "name": "biome-plugin-libram",
+  "version": "0.1.0",
+  "description": "Biome lint rules for Libram",
+  "keywords": [
+    "biome",
+    "biome-plugin",
+    "libram"
+  ],
+  "repository": {
+    "url": "https://github.com/gausie/biome-plugin-libram"
+  },
+  "type": "module",
+  "exports": {
+    "biome": "./biome-manifest.json"
+  },
+  "files": [
+    "biome-manifest.json",
+    "rules",
+    "generated"
+  ],
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "test": "vitest run",
+    "prepack": "npm run generate"
+  },
+  "peerDependencies": {
+    "@biomejs/biome": "^2.6.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@biomejs/runtime": "^2.6.11",
+    "@types/node": "^25.0.2",
+    "data-of-loathing": "^3.2.2",
+    "entities": "^7.0.0",
+    "vitest": "^4.0.15"
+  },
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "license": "MIT"
+}

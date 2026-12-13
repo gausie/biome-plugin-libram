@@ -1,0 +1,29 @@
+declare function $item(s: TemplateStringsArray): unknown;
+declare function $items(s: TemplateStringsArray): unknown;
+declare function $effects(s: TemplateStringsArray): unknown;
+declare function $skill(s: TemplateStringsArray): unknown;
+
+// valid
+$item`seal tooth`;
+$items`seal tooth, helmet turtle`;
+$effects`And Your Family\, Too`;
+$item`none`;
+$item``;
+
+// capitalization
+$item`seal tooth`;
+// entities
+$item`jabañero pepper`;
+// unique prefix
+$skill`Saucestorm`;
+// ambiguous
+$skill`Summon`;
+// unrecognized
+$item`not a real item at all`;
+// separator
+$items`seal tooth, helmet turtle`;
+// several problems, with an escaped comma
+$effects`And Your Family\, Too, Seal Tooth`;
+// templates with expressions are skipped
+const x = "a";
+$item`${x}`;

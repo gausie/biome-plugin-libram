@@ -1,0 +1,37 @@
+name: Publish package to NPM
+
+permissions:
+  id-token: write # Required for OIDC
+  contents: read
+
+on:
+  release:
+    types: [created]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ">=24.2.0"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Check publish status
+        id: check
+        run: |
+          NEXT_VERSION=$(jq -r '.version' < package.json)
+          STATUS=$(curl --write-out '%{http_code}\n' --head --silent --output /dev/null https://registry.npmjs.org/biome-plugin-libram/$NEXT_VERSION)
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+
+      - name: Publish if necessary
+        if: ${{ steps.check.outputs.status == '404' }}
+        run: |
+          npm ci
+          npm publish
